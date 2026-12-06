@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ローファイ・スケッチパッド</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c1822">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lofi Sketch">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet late-night bedroom studio, warm and unhurried
+   IDEA: a 4-track tape deck + staff paper — 8 bars on a loop
+   PICTURE: the melody grid itself, chord tones glowing like lamp light
+   COLOUR and TYPE: aubergine night, warm paper ink, coral lamp, lilac haze; Zen Maru Gothic + Noto Sans JP
+   LAYOUT: modest title, transport deck, grid, actions, mixer, notes */
+:root{color-scheme:dark;--bg:#1c1822;--panel:#27212f;--line:#3a3245;--ink:#f3ead9;--mute:#b3a8bd;--acc:#ff8f6b;--sup:#9d8fd0;--ok:#ffd48a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+button,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 14px}
+header h1{font-size:clamp(28px,5vw,40px)}
+header p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.htop{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+#a2hs{display:none;margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--panel);color:var(--ok);font-size:14px}
+</style>
+<header class="wrap">
+  <div class="htop"><h1>ローファイ・スケッチパッド</h1></div>
+  <p>進行を選ぶ → 光っている音を押す → 8小節ループで聴く → MIDIでGarageBandへ。</p>
+  <p id="a2hs"></p>
+</header>
+
+<style>
+.deck{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--panel);border-radius:18px;padding:14px 16px;margin-bottom:14px}
+#play{width:64px;height:64px;border-radius:50%;border:0;background:var(--acc);color:#2a1610;font-size:26px;cursor:pointer;flex:none;box-shadow:0 6px 0 #b8583c}
+#play:active{transform:translateY(3px);box-shadow:0 3px 0 #b8583c}
+.now{flex:1 1 180px}
+.now .lbl{font-size:13px;color:var(--mute)}
+#nowChord{font-family:"Zen Maru Gothic",sans-serif;font-size:clamp(28px,5vw,40px);font-weight:700;line-height:1.1;white-space:nowrap}
+.field{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute)}
+.field select{min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+.field output{color:var(--ink);font-weight:700}
+input[type=range]{accent-color:var(--acc);width:140px;height:28px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin-bottom:8px}
+.chip{flex:none;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;text-align:left;line-height:1.25}
+.chip small{display:block;color:var(--mute);font-size:12px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a1610}
+.chip[aria-pressed=true] small{color:#5b2e20}
+</style>
+<section class="wrap" aria-label="再生と進行">
+  <div class="chips" id="chips" role="group" aria-label="コード進行"></div>
+  <div class="deck">
+    <button id="play" aria-label="再生">▶</button>
+    <div class="now"><div class="lbl" id="nowLbl">いまのコード</div><div id="nowChord">—</div></div>
+    <label class="field">キー<select id="key"></select></label>
+    <label class="field">テンポ <output id="bpmOut">80</output><input type="range" id="bpm" min="60" max="100" value="80"></label>
+    <label class="field">ゆらぎ（スウィング） <output id="swOut">40%</output><input type="range" id="swing" min="0" max="100" value="40"></label>
+  </div>
+</section>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:4px 0 8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.gwrap{position:relative;overflow-x:auto;background:var(--panel);border-radius:14px;padding-bottom:6px;--c:30px;--lw:46px}
+.grid{display:grid;grid-template-columns:var(--lw) repeat(64,var(--c));position:relative;width:max-content}
+.hd{height:38px;display:flex;align-items:center;padding-left:8px;font-weight:700;font-size:14px;border-left:2px solid var(--line);white-space:nowrap;position:sticky;top:0}
+.hd span{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
+.lab{position:sticky;left:0;z-index:2;background:var(--panel);font-size:12px;color:var(--mute);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;height:var(--c)}
+.cell{height:var(--c);border:0;border-left:1px solid #2f2839;border-top:1px solid #2f2839;background:transparent;padding:0;cursor:pointer;touch-action:manipulation}
+.cell.b{border-left:1px solid #4a405a}.cell.s{border-left:2px solid #6a5c7e}
+.cell.pt{background:rgba(157,143,208,.14)}
+.cell.ct{background:rgba(255,143,107,.22)}
+.cell.on{background:var(--ok);box-shadow:inset 0 0 0 1px #fff3}
+.cell.on.ct{background:var(--acc)}
+.cell.on.x{background:#e7dde9}
+.cell.join{border-left-color:transparent}
+#ph{position:absolute;top:0;bottom:0;width:var(--c);background:rgba(255,212,138,.13);border-left:2px solid var(--ok);pointer-events:none;left:var(--lw);display:none;z-index:1}
+</style>
+<section class="wrap" aria-label="メロディ">
+  <div class="legend">
+    <span><i style="background:rgba(255,143,107,.5)"></i>コードの構成音（まず置く場所）</span>
+    <span><i style="background:rgba(157,143,208,.4)"></i>ペンタトニック（つなぎに安全）</span>
+    <span><i style="background:transparent;border:1px solid var(--line)"></i>その他（経過音として短く）</span>
+    <span>横に並べて押すと音が伸びます</span>
+  </div>
+  <div class="gwrap" id="gw"><div class="grid" id="grid"></div><div id="ph"></div></div>
+</section>
+
+<style>
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 8px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.pri{background:var(--sup);border-color:var(--sup);color:#17122a;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+#msg{min-height:1.6em;font-size:14px;color:var(--ok)}
+</style>
+<section class="wrap" aria-label="操作">
+  <div class="acts">
+    <button class="btn xmas" id="xmas">クリスマスBGMにする</button>
+    <button class="btn pri" id="draft">メロディの下書きを生成</button>
+    <button class="btn" id="undo">元に戻す</button>
+    <button class="btn" id="clear">クリア</button>
+    <button class="btn" id="midi">MIDIを書き出す</button>
+  </div>
+  <div class="acts">
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px">長さ<select id="alen" class="sel" style="max-width:none"><option value="30">約30秒</option><option value="60">約1分</option><option value="120">約2分</option><option value="180" selected>約3分</option><option value="300">約5分</option></select></label>
+    <button class="btn pri" id="mp3">音声を書き出す（mp3）</button>
+    <button class="btn xmas" id="saveNow" style="display:none">保存する</button>
+  </div>
+  <div id="msg" role="status"></div>
+</section>
+
+<style>
+.mix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:10px 0 24px}
+.knob{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.knob label{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px}
+.knob input[type=range]{width:100%}
+.tog{width:22px;height:22px;accent-color:var(--acc)}
+.sel{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:16px;max-width:60%}
+.btn.xmas{background:#2f5a46;border-color:#2f5a46;color:#f3ead9;font-weight:700}
+</style>
+<section class="wrap" aria-label="ミキサー">
+  <h2 style="font-size:22px;margin:18px 0 10px">質感</h2>
+  <div class="mix">
+    <div class="knob"><label>ドラム <input type="checkbox" class="tog" id="mDrum" checked></label><input type="range" id="vDrum" min="0" max="100" value="70" aria-label="ドラム音量"></div>
+    <div class="knob"><label>コード（エレピ） <input type="checkbox" class="tog" id="mChord" checked></label><input type="range" id="vChord" min="0" max="100" value="60" aria-label="コード音量"></div>
+    <div class="knob"><label>ベース <input type="checkbox" class="tog" id="mBass" checked></label><input type="range" id="vBass" min="0" max="100" value="65" aria-label="ベース音量"></div>
+    <div class="knob"><label>メロディ <input type="checkbox" class="tog" id="mMel" checked></label><input type="range" id="vMel" min="0" max="100" value="70" aria-label="メロディ音量"></div>
+    <div class="knob"><label>こもり具合 <output id="lpOut"></output></label><input type="range" id="lp" min="0" max="100" value="55" aria-label="こもり具合"></div>
+    <div class="knob"><label>環境音 <select id="amb" class="sel"><option value="vinyl">レコードノイズ</option><option value="fire">暖炉</option><option value="rain">雨</option><option value="off">なし</option></select></label><input type="range" id="vAmb" min="0" max="100" value="35" aria-label="環境音の量"></div>
+    <div class="knob"><label>残響（リバーブ） <output id="revOut"></output></label><input type="range" id="rev" min="0" max="100" value="25" aria-label="残響の深さ"></div>
+    <div class="knob"><label>メロディの音色 <select id="tone" class="sel"><option value="soft">やわらかシンセ</option><option value="cel">チェレスタ（オルゴール風）</option></select></label><span style="font-size:13px;color:var(--mute)">チェレスタは1オクターブ上で鳴ります</span></div>
+  </div>
+</section>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;padding-bottom:48px}
+.note{background:var(--panel);border-radius:14px;padding:16px 18px}
+.note h2{font-size:19px;margin-bottom:8px}
+.note p,.note ol{margin:0;color:#e2d8cf;font-size:15px;max-width:70ch}
+.note ol{padding-left:1.3em}
+#degrees{font-weight:700;color:var(--acc);font-size:17px;margin-bottom:6px}
+</style>
+<section class="wrap notes">
+  <div class="note"><h2>この進行について</h2><div id="degrees"></div><p id="desc"></p></div>
+  <div class="note"><h2>GarageBandへの持っていき方</h2><ol>
+    <li>「MIDIを書き出す」→ 共有シートの「ファイルに保存」で.midを保存します。</li>
+    <li>Mac版：.midをトラック領域にドラッグすると、メロディ・コード・ベースが別トラックで入ります。iOS版はファイルアプリから読み込みます。</li>
+    <li>音色を差し替え、ドラムはDrummerトラックに任せれば完成形に近づきます。</li>
+  </ol></div>
+  <div class="note"><h2>メロディのコツ</h2><p>小節の頭（コードが変わる瞬間）はオレンジの構成音に置き、その間を紫のペンタトニックで1〜2音つなぐと外れません。8小節のうち後半4小節は、前半を少しだけ変えた「返事」にすると聴き続けやすくなります。</p></div>
+</section>
+
+<script>
+{
+const NAMES=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const Q={maj7:[[0,4,7,11],'maj7'],m7:[[0,3,7,10],'m7'],d7:[[0,4,7,10],'7'],m9:[[0,3,7,10,14],'m9'],maj9:[[0,4,7,11,14],'maj9'],d13:[[0,4,10,14,21],'13'],six:[[0,4,7,9],'6'],m6:[[0,3,7,9],'m6']};
+const PROGS=[
+ {n:'下降の切なさ',deg:'IV△7 – iii7 – ii7 – I△7',d:'ルートが一段ずつ下がっていく進行。力が抜けていく感じが、ローファイの「何も起きない心地よさ」そのものです。',s:[[[5,'maj7']],[[4,'m7']],[[2,'m7']],[[0,'maj7']]]},
+ {n:'ジャズの ii–V–I',deg:'ii9 – V13 – I△9 – VI7',d:'ジャズの基本形。V13の緊張がI△9で解けて、VI7がまた次のiiへ引っ張るので、ループしても終わりが来ません。',s:[[[2,'m9']],[[7,'d13']],[[0,'maj9']],[[9,'d7']]]},
+ {n:'王道進行',deg:'IV△7 – V6 – iii7 – vi9',d:'J-POPで最も愛される進行に7th系の響きを足した形。懐かしさと少しの切なさが同居します。',s:[[[5,'maj7']],[[7,'six']],[[4,'m7']],[[9,'m9']]]},
+ {n:'丸サ進行',deg:'IV△7 – III7 – vi7 – v7 I7',d:'「Just the Two of Us」系の進行。III7の一音（G♯）が都会的な夜の空気を作ります。最後の小節だけコードが2つです。',s:[[[5,'maj7']],[[4,'d7']],[[9,'m7']],[[7,'m7'],[0,'d7']]]},
+ {n:'ノスタルジック',deg:'vi9 – IV△7 – I△7 – V6',d:'マイナーから始まって明るい場所に着く進行。夕方や帰り道のような、少し明るい懐かしさになります。',s:[[[9,'m9']],[[5,'maj7']],[[0,'maj7']],[[7,'six']]]},
+ {n:'浮遊する2コード',deg:'ii9 – I△9',d:'2つのコードを行き来するだけ。動きが少ないぶん、メロディと質感が主役になります。作業用BGMに最適です。',s:[[[2,'m9']],[[0,'maj9']],[[2,'m9']],[[0,'maj9']]]},
+ {n:'クリスマスの夜',deg:'I△9 – vi9 – IV△7 – ivm6',d:'最後のivm6（キーCならFm6）が鍵です。明るい進行の中に一瞬だけマイナーが混ざり、それがIに戻る瞬間の切なさが「クリスマスっぽさ」の正体です。',s:[[[0,'maj9']],[[9,'m9']],[[5,'maj7']],[[5,'m6']]]},
+ {n:'暖炉のそば',deg:'ii9 – V13 – I△9 – IV△7 ivm6',d:'ジャズのii–V–Iで温かく着地し、最後の小節でIV→ivmと沈みます。ゆっくりしたテンポで、大人っぽい冬の夜になります。',s:[[[2,'m9']],[[7,'d13']],[[0,'maj9']],[[5,'maj7'],[5,'m6']]]}
+];
+const SCALE=[0,2,4,5,7,9,11],PENTA=[0,2,4,7,9],ROWS=15,STEPS=64;
+const $=id=>document.getElementById(id);
+let st={p:0,key:0,bpm:80,sw:40,grid:mk(),mix:{}};
+function mk(){return Array.from({length:ROWS},()=>Array(STEPS).fill(0))}
+try{const s=JSON.parse(localStorage.getItem('lofi-sketch-v1'));if(s&&s.grid&&s.grid.length===ROWS)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('lofi-sketch-v1',JSON.stringify(st))}catch(e){}};
+const undoStack=[];const snap=()=>{undoStack.push(JSON.stringify(st.grid));if(undoStack.length>60)undoStack.shift()};
+
+const base=()=>st.key<=5?60+st.key:48+st.key;
+const rowPitch=r=>base()+12*Math.floor(r/7)+SCALE[r%7]+(r===14?0:0);
+function segs(){const out=[];PROGS[st.p].s.forEach((sec,i)=>{const len=16/sec.length;sec.forEach((c,j)=>out.push({start:i*16+j*len,len,root:(st.key+c[0])%12,q:Q[c[1]]}))});return out}
+const segAt=s=>segs().find(g=>s>=g.start&&s<g.start+g.len);
+const cname=g=>NAMES[g.root]+g.q[1];
+function voicing(g){const b=48+g.root;return [...new Set(g.q[0].map(iv=>{let n=b+iv;while(n<53)n+=12;while(n>76)n-=12;return n}))].sort((a,b)=>a-b)}
+
+/* ---- render ---- */
+$('key').innerHTML=NAMES.map((n,i)=>`<option value="${i}">${n} メジャー</option>`).join('');
+function renderChips(){$('chips').innerHTML=PROGS.map((p,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===st.p}">${p.n}<small>${p.s.map(sec=>sec.map(c=>NAMES[(st.key+c[0])%12]+Q[c[1]][1]).join(' ')).join(' → ')}</small></button>`).join('')}
+function renderGrid(){
+  const sg=segs();let h='<div class="lab" style="height:38px"></div>';
+  sg.forEach(g=>h+=`<div class="hd" style="grid-column:span ${g.len}">${cname(g)}<span>${g.len>=16?'2小節':'1小節'}</span></div>`);
+  for(let r=ROWS-1;r>=0;r--){
+    const p=rowPitch(r),pc=p%12;h+=`<div class="lab">${NAMES[pc]}${Math.floor(p/12)-1}</div>`;
+    for(let s=0;s<STEPS;s++){
+      const g=sg.find(x=>s>=x.start&&s<x.start+x.len);
+      const ct=g.q[0].some(iv=>(g.root+iv)%12===pc),pt=PENTA.some(x=>(st.key+x)%12===pc);
+      const on=st.grid[r][s],join=on&&s>0&&st.grid[r][s-1];
+      h+=`<button class="cell${s%16===0?' s':s%8===0?' b':''}${ct?' ct':pt?' pt':''}${on?' on':''}${on&&!ct&&!pt?' x':''}${join?' join':''}" data-r="${r}" data-s="${s}" aria-label="${NAMES[pc]} ${Math.floor(s/8)+1}小節目 ${s%8+1}拍目${on?' オン':''}"></button>`}
+  }
+  $('grid').innerHTML=h;
+}
+function renderInfo(){const p=PROGS[st.p];$('degrees').textContent=p.deg;$('desc').textContent=p.d;
+  $('key').value=st.key;$('bpm').value=st.bpm;$('bpmOut').textContent=st.bpm;$('swing').value=st.sw;$('swOut').textContent=st.sw+'%';
+  $('nowChord').textContent=cname(segs()[0]);$('nowLbl').textContent='1小節目のコード'}
+function all(){renderChips();renderGrid();renderInfo();save()}
+const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',4000)};
+
+/* ---- audio ---- */
+let ac,bus,lpf,lfo,revIn,AMB={},G={};
+function ambBuf(kind){const sr=ac.sampleRate,len=sr*4,buf=ac.createBuffer(2,len,sr);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let b=0,p=0,dec=0;
+    for(let i=0;i<len;i++){const w=Math.random()*2-1;
+      if(kind==='vinyl'){d[i]=w*.025;if(Math.random()<.0004)d[i]+=w*.9}
+      else if(kind==='fire'){b=(b+.02*w)/1.02;if(Math.random()<.0009){p=(.3+Math.random()*.7);dec=1}dec*=.993;d[i]=b*2.2+w*p*dec*(dec>.01?1:0)}
+      else{p=.97*p+.03*w;if(Math.random()<.004){dec=.4+Math.random()*.6}dec*=.96;d[i]=p*1.6+w*dec*.35}}}
+  return buf}
+function startAmb(kind,ftype,f,scale){const s=ac.createBufferSource();s.buffer=ambBuf(kind);s.loop=true;const fl=ac.createBiquadFilter();fl.type=ftype;fl.frequency.value=f;const g=ac.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(G.out);s.start();AMB[kind]={g,scale}}
+function initAudio(){if(ac)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}buildGraph(new (window.AudioContext||window.webkitAudioContext)());applyMix()}
+function buildGraph(ctx){
+  ac=ctx;
+  const comp=ac.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=3;G.master=ac.createGain();comp.connect(G.master);G.master.connect(ac.destination);
+  lpf=ac.createBiquadFilter();lpf.type='lowpass';lpf.Q.value=.6;lpf.connect(comp);
+  bus=ac.createGain();bus.gain.value=.8;bus.connect(lpf);
+  for(const k of['Drum','Chord','Bass','Mel']){G[k]=ac.createGain();G[k].connect(bus)}
+  lfo=ac.createOscillator();lfo.frequency.value=.55;const lg=ac.createGain();lg.gain.value=9;lfo.connect(lg);lfo.start();lfo.out=lg;
+  G.out=comp;
+  const conv=ac.createConvolver(),rl=ac.sampleRate*3.5,ir=ac.createBuffer(2,rl,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<rl;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/rl,3)}
+  conv.buffer=ir;revIn=ac.createGain();revIn.connect(conv);conv.connect(lpf);G.Chord.connect(revIn);G.Mel.connect(revIn);
+  startAmb('vinyl','highpass',900,.5);startAmb('fire','lowpass',2600,.9);startAmb('rain','highpass',500,.6);
+  G.noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const nd=G.noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+}
+
+/* ---- audio export (offline render -> mp3) ---- */
+function loadLame(){if(window.lamejs)return Promise.resolve(true);
+  const urls=['https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js','https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.0/lame.min.js'];
+  return urls.reduce((p,u)=>p.then(ok=>ok||new Promise(res=>{const s=document.createElement('script');s.src=u;s.onload=()=>res(!!window.lamejs);s.onerror=()=>res(false);document.head.appendChild(s)})),Promise.resolve(false))}
+async function renderAudio(seconds){
+  const loopDur=STEPS*stepDur(),loops=Math.max(1,Math.round(seconds/loopDur)),sr=44100;
+  const total=loops*loopDur+8*stepDur()+4.5;
+  const off=new OfflineAudioContext(2,Math.ceil(total*sr),sr);
+  const saved={ac,bus,lpf,lfo,revIn,AMB,G,playing,queue};
+  AMB={};G={};playing=true;
+  try{buildGraph(off);applyMix();
+    const m=G.master.gain,fadeAt=loops*loopDur;m.setValueAtTime(0,0);m.linearRampToValueAtTime(1,2.5);m.setValueAtTime(1,fadeAt);m.linearRampToValueAtTime(0,total-.2);
+    let t=.05;for(let i=0;i<loops*STEPS+8;i++){schedule(i%STEPS,t);t+=stepDur()}
+  }finally{({ac,bus,lpf,lfo,revIn,AMB,G,playing,queue}=saved)}
+  const buf=await off.startRendering();return{buf,loops}}
+function f2i(x){x=Math.max(-1,Math.min(1,x));return x<0?x*32768:x*32767}
+async function toMp3(buf,onp){const enc=new lamejs.Mp3Encoder(2,buf.sampleRate,192),L=buf.getChannelData(0),R=buf.getChannelData(1),out=[],B=1152*40;
+  for(let i=0;i<L.length;i+=B){const n=Math.min(B,L.length-i),l=new Int16Array(n),r=new Int16Array(n);for(let k=0;k<n;k++){l[k]=f2i(L[i+k]);r[k]=f2i(R[i+k])}
+    for(let k=0;k<n;k+=1152){const d=enc.encodeBuffer(l.subarray(k,k+1152),r.subarray(k,k+1152));if(d.length)out.push(new Uint8Array(d))}
+    onp(i/L.length);await new Promise(r=>setTimeout(r,0))}
+  const e=enc.flush();if(e.length)out.push(new Uint8Array(e));return new Blob(out)}
+function toWav(buf){const L=buf.getChannelData(0),R=buf.getChannelData(1),n=L.length,dv=new DataView(new ArrayBuffer(44+n*4));
+  const w=(o,s)=>[...s].forEach((c,i)=>dv.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');dv.setUint32(4,36+n*4,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,2,true);dv.setUint32(24,buf.sampleRate,true);dv.setUint32(28,buf.sampleRate*4,true);dv.setUint16(32,4,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*4,true);
+  for(let i=0,o=44;i<n;i++,o+=4){dv.setInt16(o,f2i(L[i]),true);dv.setInt16(o+2,f2i(R[i]),true)}return new Uint8Array(dv.buffer)}
+function applyMix(){
+  const lpv=+$('lp').value;$('lpOut').textContent=lpv<25?'クリア':lpv<60?'ほどよく':'かなりこもる';
+  const rv=+$('rev').value;$('revOut').textContent=rv<20?'控えめ':rv<55?'ほどよく':'深い';
+  if(!ac)return;const t=ac.currentTime;
+  for(const k of['Drum','Chord','Bass','Mel'])G[k].gain.setTargetAtTime($('m'+k).checked?$('v'+k).value/100:0,t,.03);
+  lpf.frequency.setTargetAtTime(14000*Math.pow(1/14,lpv/100)+200,t,.05);
+  revIn.gain.setTargetAtTime(rv/100*.9,t,.05);
+  for(const k in AMB)AMB[k].g.gain.setTargetAtTime($('amb').value===k&&playing?$('vAmb').value/100*AMB[k].scale:0,t,.3);
+}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function env(g,t,a,peak,sus,dur,rel){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(sus,t+a,.25);g.gain.setTargetAtTime(0,t+dur,rel)}
+function ep(t,m,dur,v,out){const g=ac.createGain();env(g,t,.008,v,v*.35,dur,.18);g.connect(out);
+  [[1,1],[2,.22],[3,.06]].forEach(([mul,a],i)=>{const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=hz(m)*mul;o.detune.value=(Math.random()-.5)*10;lfo.out.connect(o.detune);og.gain.value=a;if(i)og.gain.setTargetAtTime(0,t,.15);o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+1)})}
+function mel(t,m,dur){const g=ac.createGain();env(g,t,.012,.32,.18,dur,.12);const f=ac.createBiquadFilter();f.frequency.value=2600;f.connect(g);g.connect(G.Mel);
+  for(const [ty,a] of[['triangle',.7],['sine',.5]]){const o=ac.createOscillator(),og=ac.createGain();o.type=ty;o.frequency.value=hz(m);lfo.out.connect(o.detune);og.gain.value=a;o.connect(og);og.connect(f);o.start(t);o.stop(t+dur+.8)}}
+function cel(t,m,dur){const f=hz(m+12),g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.26,t+.004);g.gain.setTargetAtTime(0,t+.004,.45+Math.min(dur,1)*.3);g.connect(G.Mel);
+  [[1,1],[4,.14],[2.76,.05]].forEach(([mul,a],i)=>{const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=f*mul;lfo.out.connect(o.detune);og.gain.setValueAtTime(a,t);if(i)og.gain.setTargetAtTime(0,t,.08);o.connect(og);og.connect(g);o.start(t);o.stop(t+3)})}
+const playMel=(t,m,dur)=>($('tone').value==='cel'?cel:mel)(t,m,dur);
+function bass(t,m,dur){const g=ac.createGain();env(g,t,.01,.55,.4,dur,.08);const f=ac.createBiquadFilter();f.frequency.value=420;f.connect(g);g.connect(G.Bass);
+  const o=ac.createOscillator();o.type='triangle';o.frequency.value=hz(m);o.connect(f);o.start(t);o.stop(t+dur+.5)}
+function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(42,t+.13);g.gain.setValueAtTime(.95,t);g.gain.exponentialRampToValueAtTime(.001,t+.38);o.connect(g);g.connect(G.Drum);o.start(t);o.stop(t+.4)}
+function nz(t,type,f,v,d){const s=ac.createBufferSource();s.buffer=G.noise;const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(G.Drum);s.start(t);s.stop(t+d+.02)}
+
+let playing=false,step=0,nextT=0,timer,queue=[];
+const stepDur=()=>60/st.bpm/2;
+function schedule(s,t){
+  if(s%2===1)t+=stepDur()*st.sw/100*.33;
+  const b=s%8;
+  if(b===0||b===5)kick(t);
+  if(b===2||b===6)nz(t,'bandpass',1700,.42,.2);
+  nz(t,'highpass',7500,b%2?.07:.13,.045);
+  const g=segAt(s);
+  if(s===g.start){const dur=g.len*stepDur();voicing(g).forEach((m,i)=>ep(t+i*.014,m,dur-.05,.16,G.Chord))}
+  if((s-g.start)%8===0){const r=36+g.root;bass(t,r,stepDur()*3);bass(t+stepDur()*6,r,stepDur()*1.6)}
+  for(let r=0;r<ROWS;r++)if(st.grid[r][s]&&(s===0||!st.grid[r][s-1])){let n=1;while(s+n<STEPS&&st.grid[r][s+n])n++;playMel(t,rowPitch(r),n*stepDur()-.02)}
+  queue.push({s,t});
+}
+function tick(){while(nextT<ac.currentTime+.12){schedule(step,nextT);nextT+=stepDur();step=(step+1)%STEPS}}
+let lastShown=-1;
+function frame(){if(!playing)return;const now=ac.currentTime;let cur=null;while(queue.length&&queue[0].t<=now)cur=queue.shift();
+  if(cur&&cur.s!==lastShown){lastShown=cur.s;const ph=$('ph'),gw=$('gw'),c=30,lw=46;ph.style.display='block';ph.style.left=(lw+cur.s*c)+'px';
+    const g=segAt(cur.s);$('nowChord').textContent=cname(g);$('nowLbl').textContent=`${Math.floor(cur.s/8)+1}小節目`;
+    if(cur.s%8===0){const x=lw+cur.s*c;if(x<gw.scrollLeft+lw||x>gw.scrollLeft+gw.clientWidth-c*8)gw.scrollTo({left:Math.max(0,x-lw-c),behavior:'smooth'})}}
+  requestAnimationFrame(frame)}
+function toggle(){initAudio();if(ac.state==='suspended')ac.resume();playing=!playing;
+  if(playing){step=0;queue=[];nextT=ac.currentTime+.06;tick();timer=setInterval(tick,25);requestAnimationFrame(frame);$('play').textContent='■';$('play').setAttribute('aria-label','停止')}
+  else{clearInterval(timer);$('ph').style.display='none';$('play').textContent='▶';$('play').setAttribute('aria-label','再生');renderInfo()}
+  applyMix()}
+
+/* ---- melody draft ---- */
+function draft(){snap();const gr=mk();let prev=7;
+  segs().forEach((g,gi,arr)=>{const pos=[0,2,3,5,6,8,10,11,13,14].filter(p=>p<g.len);const want=g.len>8?3+Math.floor(Math.random()*3):2+Math.floor(Math.random()*2);
+    const pick=[0,...pos.slice(1).sort(()=>Math.random()-.5).slice(0,want-1)].sort((a,b)=>a-b);
+    if(Math.random()<.3&&gi%2)pick[0]=2;
+    pick.forEach((p,i)=>{const strong=p===0||p===8,last=gi===arr.length-1&&i===pick.length-1;
+      const ok=r=>{const pc=rowPitch(r)%12,ct=g.q[0].some(iv=>(g.root+iv)%12===pc);return strong||last?ct:ct||PENTA.some(x=>(st.key+x)%12===pc)};
+      let cands=[];for(let r=2;r<13;r++)if(ok(r)&&Math.abs(r-prev)<=3)cands.push(r);if(!cands.length)for(let r=2;r<13;r++)if(ok(r))cands.push(r);
+      cands.sort((a,b)=>Math.abs(a-prev)-Math.abs(b-prev));const r=cands[Math.floor(Math.random()*Math.min(3,cands.length))];
+      const next=i+1<pick.length?pick[i+1]:g.len;const len=Math.max(1,Math.min(next-p-(Math.random()<.5?1:0),last?g.len-p:3));
+      for(let k=0;k<len;k++)gr[r][g.start+p+k]=1;prev=r})});
+  st.grid=gr;renderGrid();save();msg('下書きを作りました。気に入らない音だけ押して消してみてください。')}
+
+/* ---- MIDI + zip ---- */
+function vlq(n){const b=[n&127];while(n>>=7)b.unshift((n&127)|128);return b}
+function track(evs,name){evs.sort((a,b)=>a.t-b.t||a.o-b.o);let last=0,out=[0,255,3,...vlq(name.length),...[...name].map(c=>c.charCodeAt(0))];
+  for(const e of evs){out.push(...vlq(e.t-last),...e.b);last=e.t}out.push(0,255,47,0);
+  const L=out.length;return[77,84,114,107,L>>>24&255,L>>>16&255,L>>>8&255,L&255,...out]}
+function note(evs,ch,m,t,len,v){evs.push({t,o:1,b:[0x90|ch,m,v]},{t:t+len,o:0,b:[0x80|ch,m,0]})}
+function buildMidi(){const T=240,us=Math.round(6e7/st.bpm),mel=[],ch=[],bs=[];
+  for(let r=0;r<ROWS;r++)for(let s=0;s<STEPS;s++)if(st.grid[r][s]&&(s===0||!st.grid[r][s-1])){let n=1;while(s+n<STEPS&&st.grid[r][s+n])n++;note(mel,0,rowPitch(r),s*T,n*T-10,92)}
+  segs().forEach(g=>{voicing(g).forEach(m=>note(ch,1,m,g.start*T,g.len*T-10,72));for(let s=g.start;s<g.start+g.len;s+=8){note(bs,2,36+g.root,s*T,3*T,96);note(bs,2,36+g.root,(s+6)*T,T+T/2,84)}});
+  const t0=[0,255,81,3,us>>16&255,us>>8&255,us&255,0,255,88,4,4,2,24,8,0,255,47,0];
+  const head=[77,84,104,100,0,0,0,6,0,1,0,4,1,224];
+  return new Uint8Array([...head,77,84,114,107,0,0,0,t0.length,...t0,...track(mel,'Melody'),...track(ch,'Chords'),...track(bs,'Bass')])}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=~0;for(const b of u)c=CRC[(c^b)&255]^(c>>>8);return(~c)>>>0}
+function zip(name,data){const nm=new TextEncoder().encode(name),crc=crc32(data),N=nm.length,S=data.length,dd=((2026-1980)<<9)|(12<<5)|5;
+  const loc=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[8,0,2],[10,0,2],[12,dd,2],[14,crc,4],[18,S,4],[22,S,4],[26,N,2],[28,0,2]].forEach(([o,v,w])=>w===4?loc.setUint32(o,v,true):loc.setUint16(o,v,true));
+  const cen=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[10,0,2],[14,dd,2],[16,crc,4],[20,S,4],[24,S,4],[28,N,2],[42,0,4]].forEach(([o,v,w])=>w===4?cen.setUint32(o,v,true):cen.setUint16(o,v,true));
+  const off=30+N+S,end=new DataView(new ArrayBuffer(22));[[0,0x06054b50,4],[8,1,2],[10,1,2],[12,46+N,4],[16,off,4]].forEach(([o,v,w])=>w===4?end.setUint32(o,v,true):end.setUint16(o,v,true));
+  return new Blob([loc,nm,data,cen,nm,end])}
+let pending=null;
+async function saveFile(name,blob){const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return'shared'}
+    catch(e){if(e.name==='AbortError')return'cancel';if(e.name!=='NotAllowedError')throw e;pending=file;$('saveNow').style.display='inline-block';return'pending'}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);return'downloaded'}
+$('saveNow').onclick=async()=>{if(!pending)return;const f=pending;try{await navigator.share({files:[f]});pending=null;$('saveNow').style.display='none';msg('保存しました。')}catch(e){if(e.name!=='AbortError')msg('保存できませんでした。')}};
+const doneMsg={shared:'共有シートから保存できます（「ファイルに保存」がおすすめ）。',downloaded:'ダウンロードしました。',cancel:'保存をキャンセルしました。',pending:'準備ができました。下の「保存する」を押してください。'};
+$('mp3').onclick=async()=>{const b=$('mp3');b.disabled=true;
+  try{const sec=+$('alen').value;msg('音を書き出しています…（数秒〜数十秒かかります）');
+    const [ok,{buf,loops}]=await Promise.all([loadLame(),renderAudio(sec)]);
+    const fn=`lofi-${PROGS[st.p].n}-${st.bpm}bpm-${Math.round(buf.duration)}s`.replace(/[^\p{L}\p{N}]+/gu,'-');let data,name;
+    if(ok){try{data=await toMp3(buf,p=>{$('msg').textContent=`mp3に変換中… ${Math.round(p*100)}%`});name=fn+'.mp3'}catch(e){console.error(e)}}
+    if(!data){data=new Blob([toWav(buf)],{type:'audio/wav'});name=fn+'.wav'}else data=new Blob([data],{type:'audio/mpeg'});
+    msg(doneMsg[await saveFile(name,data)])}
+  catch(e){msg('書き出しに失敗しました。もう一度試してください。');console.error(e)}
+  finally{b.disabled=false}};
+$('midi').onclick=async()=>{const fn=`lofi-sketch-${NAMES[st.key].replace('♭','b').replace('♯','s')}-${st.bpm}bpm`;
+  try{msg(doneMsg[await saveFile(fn+'.mid',new Blob([buildMidi()],{type:'audio/midi'}))])}catch(e){msg('保存できませんでした。');console.error(e)}};
+
+/* ---- events ---- */
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.p=+b.dataset.i;all()};
+$('key').onchange=e=>{st.key=+e.target.value;all()};
+$('bpm').oninput=e=>{st.bpm=+e.target.value;$('bpmOut').textContent=st.bpm;save()};
+$('swing').oninput=e=>{st.sw=+e.target.value;$('swOut').textContent=st.sw+'%';save()};
+$('grid').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;const r=+c.dataset.r,s=+c.dataset.s;snap();st.grid[r][s]^=1;
+  if(st.grid[r][s]){initAudio();if(ac.state==='suspended')ac.resume();playMel(ac.currentTime+.01,rowPitch(r),.35)}renderGrid();save()};
+$('play').onclick=toggle;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();toggle()}});
+$('draft').onclick=draft;
+$('undo').onclick=()=>{if(!undoStack.length)return msg('これ以上戻れません。');st.grid=JSON.parse(undoStack.pop());renderGrid();save()};
+$('clear').onclick=()=>{snap();st.grid=mk();renderGrid();save();msg('クリアしました（元に戻すで復活できます）。')};
+const MIXIDS=['lp','vDrum','vChord','vBass','vMel','vAmb','rev','mDrum','mChord','mBass','mMel','amb','tone'];
+const setMix=(id,v)=>{const el=$(id);if(el.type==='checkbox')el.checked=v;else el.value=v;st.mix[id]=v};
+for(const id of MIXIDS){const el=$(id),h=()=>{st.mix[id]=el.type==='checkbox'?el.checked:el.value;save();applyMix()};el.addEventListener('input',h);el.addEventListener('change',h);
+  if(st.mix[id]!==undefined)setMix(id,st.mix[id])}
+$('xmas').onclick=()=>{st.p=PROGS.findIndex(p=>p.n==='クリスマスの夜');st.bpm=64;st.sw=20;
+  Object.entries({mDrum:false,mChord:true,mBass:true,mMel:true,vChord:55,vBass:45,vMel:75,lp:68,amb:'fire',vAmb:45,rev:60,tone:'cel'}).forEach(([k,v])=>setMix(k,v));
+  all();draft();applyMix();msg('クリスマスBGMにしました。ドラムなし・テンポ64・暖炉の音・チェレスタです。再生してみてください。')};
+/* ---- PWA ---- */
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+{const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone,ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ if(!standalone){const h=$('a2hs');h.style.display='block';h.textContent=ios?'Safariの共有ボタン →「ホーム画面に追加」でアプリになります（オフラインでも動きます）。':'ブラウザのメニュー →「ホーム画面に追加／インストール」でアプリになります。'}}
+if(!st.grid.some(r=>r.some(Boolean)))draft();
+all();applyMix();$('msg').textContent='';
+}
+</script>
+</body>
+</html>
