@@ -1,5 +1,5 @@
 // Offline cache for Lofi Sketch. Bump VERSION when you change any file.
-const VERSION = 'lofi-sketch-v1';
+const VERSION = 'lofi-sketch-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const LAME = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
 
